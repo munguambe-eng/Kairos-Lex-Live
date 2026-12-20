@@ -1,0 +1,9 @@
+services:
+  lex:
+    build: .
+    image: kairos-lex:latest
+    container_name: kairos-lex
+    restart: unless-stopped
+    # Bound to localhost: only the reverse proxy (Caddy) reaches it.
+    ports:
+      - "127.0.0.1:8000:8000"
