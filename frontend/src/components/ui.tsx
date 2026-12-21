@@ -26,6 +26,9 @@ const ICONS: Record<string, ReactNode> = {
   pause: <><circle cx="12" cy="12" r="8.5" /><path d="M10 9v6M14 9v6" /></>,
   download: <path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  sheet: <><rect x="4" y="4" width="16" height="16" rx="1.5" /><path d="M4 9.5h16M4 14.5h16M10 4v16" /></>,
+  upload: <path d="M12 16V5m0 0L7.5 9.5M12 5l4.5 4.5M5 19h14" />,
+  warn: <><path d="M12 4l9 16H3z" /><path d="M12 10v4.5M12 17.2v.3" /></>,
   shield: <><path d="M12 3l7 3v5c0 4.5-3 8.4-7 10-4-1.6-7-5.5-7-10V6z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></>,
 };
 export function Icon({ name, size = 18, stroke = 1.6 }: { name: keyof typeof ICONS | string; size?: number; stroke?: number }) {

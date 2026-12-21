@@ -8,11 +8,12 @@ import { Reports } from "./pages/Reports";
 import { Held } from "./pages/Held";
 import { Risk } from "./pages/Risk";
 import { HowItWorks } from "./pages/HowItWorks";
+import { Excel } from "./pages/Excel";
 import { ReportDrawer } from "./components/ReportDrawer";
 import { AccountDrawer } from "./components/AccountDrawer";
 
 export type Nav = { openReport: (id: string) => void; openAccount: (acid: string) => void; go: (p: PageKey) => void };
-type PageKey = "overview" | "reports" | "held" | "risk" | "rules";
+type PageKey = "overview" | "reports" | "held" | "risk" | "excel" | "rules";
 type Meta = { bank: { name: string; swift: string }; as_of: string; next_cycle: string };
 
 const PAGES: { key: PageKey; label: string; icon: string }[] = [
@@ -20,6 +21,7 @@ const PAGES: { key: PageKey; label: string; icon: string }[] = [
   { key: "reports", label: "Reports", icon: "reports" },
   { key: "held", label: "Held transactions", icon: "held" },
   { key: "risk", label: "Risk insights", icon: "risk" },
+  { key: "excel", label: "Generate from Excel", icon: "sheet" },
   { key: "rules", label: "How it works", icon: "rules" },
 ];
 
@@ -54,7 +56,7 @@ export default function App() {
   };
   const closeDrawer = useCallback(() => setDrawer(null), []);
 
-  const showFilters = page !== "rules";
+  const showFilters = page !== "rules" && page !== "excel";
   return (
     <div className="shell">
       <aside className="rail">
@@ -106,6 +108,7 @@ export default function App() {
           {page === "reports" && <Reports f={filters} nav={nav} />}
           {page === "held" && <Held f={filters} nav={nav} />}
           {page === "risk" && <Risk f={filters} nav={nav} />}
+          {page === "excel" && <Excel />}
           {page === "rules" && <HowItWorks />}
         </main>
       </div>

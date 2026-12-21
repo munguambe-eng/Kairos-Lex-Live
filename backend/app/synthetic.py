@@ -97,6 +97,7 @@ class Person:
     address: str
     city: str
     nuit: str = ""
+    country: str = "MZ"
 
 
 @dataclass
@@ -115,6 +116,10 @@ class Customer:
     # and the date the bank completed them (None = still missing)
     gaps: set[str] = field(default_factory=set)
     data_fixed_on: date | None = None
+    # Company contact details (uploaded reports); synthetic companies use defaults
+    address: str | None = None
+    phone: str | None = None
+    country: str = "MZ"
 
 
 @dataclass
@@ -149,6 +154,7 @@ class Txn:
     counterparty_account: str | None
     location: str  # Domestic | Abroad
     description: str
+    conductor: Person | None = None  # who carried out a cash transaction, if not the holder
 
 
 def business_days(start: date, end: date) -> list[date]:

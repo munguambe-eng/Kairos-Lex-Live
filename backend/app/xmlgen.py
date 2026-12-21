@@ -54,24 +54,24 @@ def _person(parent: etree._Element, tag: str, p: Person) -> None:
     _el(e, "passport_number", p.id_number)
     _el(e, "id_number", p.id_number)
     _el(e, "nationality1", p.nationality)
-    _el(e, "residence", "MZ")
+    _el(e, "residence", p.country)
     phones = _el(e, "phones")
     ph = _el(phones, "phone")
     _el(ph, "tph_contact_type", "P")
     _el(ph, "tph_communication_type", "M")
     _el(ph, "tph_number", p.phone.replace(" ", ""))
     addrs = _el(e, "addresses")
-    _address(addrs, "address", p.address, p.city)
+    _address(addrs, "address", p.address, p.city, p.country)
     _el(e, "tax_number", p.nuit)
 
 
-def _my_account(parent: etree._Element, tag: str, acc: Account, as_of: date) -> None:
+def _my_account(parent: etree._Element, tag: str, acc: Account, as_of: date, bank: dict) -> None:
     c = acc.customer
     a = _el(parent, tag)
-    _el(a, "institution_name", BANK["name"])
-    _el(a, "swift", BANK["swift"])
-    _el(a, "institution_country", BANK["country"])
-    _el(a, "branch", BRANCH_NAME[acc.branch])
+    _el(a, "institution_name", bank["name"])
+    _el(a, "swift", bank["swift"])
+    _el(a, "institution_country", bank["country"])
+    _el(a, "branch", BRANCH_NAME.get(acc.branch, acc.branch))
     _el(a, "account_category", acc.category)
     _el(a, "account", acc.number)
     _el(a, "currency_code", acc.currency)
@@ -90,10 +90,10 @@ def _my_account(parent: etree._Element, tag: str, acc: Account, as_of: date) -> 
         ph = _el(phones, "phone")
         _el(ph, "tph_contact_type", "B")
         _el(ph, "tph_communication_type", "L")
-        _el(ph, "tph_number", "+25821000000")
+        _el(ph, "tph_number", (c.phone or "+25821000000").replace(" ", ""))
         addrs = _el(ent, "addresses")
-        _address(addrs, "address", "Endereço registado", c.city)
-        _el(ent, "incorporation_country_code", "MZ")
+        _address(addrs, "address", c.address or "Endereço registado", c.city, c.country)
+        _el(ent, "incorporation_country_code", c.country)
         _el(ent, "tax_number", c.tax_number)
     signatories = [c.person] if c.kind == "retail" else c.signatories
     for i, p in enumerate(signatories):
@@ -113,11 +113,11 @@ def _counterparty_entity(parent: etree._Element, tag: str, name: str) -> None:
     _el(e, "entity_status", "IF")
 
 
-def _transaction(root: etree._Element, t: Txn, as_of: date) -> None:
+def _transaction(root: etree._Element, t: Txn, as_of: date, bank: dict) -> None:
     tr = _el(root, "transaction")
     _el(tr, "transactionnumber", t.id)
     _el(tr, "internal_ref_number", f"{t.account.acid}-{t.id}")
-    _el(tr, "transaction_location", BRANCH_NAME[t.account.branch])
+    _el(tr, "transaction_location", BRANCH_NAME.get(t.account.branch, t.account.branch))
     _el(tr, "transaction_description", t.description)
     _el(tr, "date_transaction", _dt(t.day))
     _el(tr, "late_deposit", "false")
@@ -133,7 +133,7 @@ def _transaction(root: etree._Element, t: Txn, as_of: date) -> None:
     _el(tr, "amount_local", f"{t.amount_mzn:.2f}")
 
     acc = t.account
-    holder = acc.customer.person if acc.customer.kind == "retail" else acc.customer.signatories[0]
+    holder = t.conductor or (acc.customer.person if acc.customer.kind == "retail" else acc.customer.signatories[0])
     cp_country = t.counterparty_country or "MZ"
     bank_note = f"{t.counterparty_bank} ({t.counterparty_bic})" if t.counterparty_bank else None
 
@@ -145,12 +145,12 @@ def _transaction(root: etree._Element, t: Txn, as_of: date) -> None:
             _el(f, "from_country", "MZ")
             to = _el(tr, "t_to_my_client")
             _el(to, "to_funds_code", FUNDS_ACCOUNT)
-            _my_account(to, "to_account", acc, as_of)
+            _my_account(to, "to_account", acc, as_of, bank)
             _el(to, "to_country", "MZ")
         else:  # our client's account -> cash
             f = _el(tr, "t_from_my_client")
             _el(f, "from_funds_code", FUNDS_ACCOUNT)
-            _my_account(f, "from_account", acc, as_of)
+            _my_account(f, "from_account", acc, as_of, bank)
             _el(f, "from_country", "MZ")
             to = _el(tr, "t_to_my_client")
             _el(to, "to_funds_code", FUNDS_CASH)
@@ -159,7 +159,7 @@ def _transaction(root: etree._Element, t: Txn, as_of: date) -> None:
     elif t.direction == "OUT":
         f = _el(tr, "t_from_my_client")
         _el(f, "from_funds_code", FUNDS_ACCOUNT)
-        _my_account(f, "from_account", acc, as_of)
+        _my_account(f, "from_account", acc, as_of, bank)
         _el(f, "from_country", "MZ")
         to = _el(tr, "t_to")
         _el(to, "to_funds_code", FUNDS_ACCOUNT)
@@ -176,7 +176,7 @@ def _transaction(root: etree._Element, t: Txn, as_of: date) -> None:
         _el(f, "from_country", cp_country)
         to = _el(tr, "t_to_my_client")
         _el(to, "to_funds_code", FUNDS_ACCOUNT)
-        _my_account(to, "to_account", acc, as_of)
+        _my_account(to, "to_account", acc, as_of, bank)
         _el(to, "to_country", "MZ")
 
 
@@ -189,20 +189,22 @@ REASONS = {
 
 
 def build_xml(rep: Report) -> bytes:
+    bank = getattr(rep, "bank", None) or BANK
     root = etree.Element("report")
-    _el(root, "rentity_id", BANK["rentity_id"])
-    _el(root, "rentity_branch", "Maputo Sede")
+    _el(root, "rentity_id", bank["rentity_id"])
+    _el(root, "rentity_branch", getattr(rep, "rentity_branch", None) or "Maputo Sede")
     _el(root, "submission_code", "E")
     _el(root, "report_code", rep.code)
     _el(root, "entity_reference", rep.id)
     if rep.replaces:
         _el(root, "prev_rejected_ref_number", rep.replaces)
-    _el(root, "submission_date", _dt(datetime.combine(rep.generated_on, datetime.min.time()).replace(hour=6, minute=12)))
-    _el(root, "currency_code_local", BANK["currency"])
+    sub = getattr(rep, "submitted_at", None) or datetime.combine(rep.generated_on, datetime.min.time()).replace(hour=6, minute=12)
+    _el(root, "submission_date", _dt(sub))
+    _el(root, "currency_code_local", bank.get("currency", "MZN"))
     thr = SOURCES[rep.source]["single_threshold" if rep.frequency == "SINGLE" else "structured_threshold"]
-    _el(root, "reason", REASONS[rep.frequency].format(thr=f"{thr:,.0f}".replace(",", " ")))
+    _el(root, "reason", getattr(rep, "goaml_reason", None) or REASONS[rep.frequency].format(thr=f"{thr:,.0f}".replace(",", " ")))
     for e in sorted(rep.entries, key=lambda x: (x.txn.day, x.txn.id)):
-        _transaction(root, e.txn, rep.generated_on)
+        _transaction(root, e.txn, rep.generated_on, bank)
     return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding="UTF-8")
 
 

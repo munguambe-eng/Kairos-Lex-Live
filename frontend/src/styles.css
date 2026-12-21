@@ -262,3 +262,21 @@ input.search:focus { outline: none; border-color: var(--gold); }
 
 .lining { font-variant-numeric: lining-nums tabular-nums; }
 .ref { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- excel */
+.xl-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+.dropzone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; min-height: 170px; padding: 28px; border: 1px dashed var(--steel); border-radius: var(--radius); background: var(--navy); color: var(--mist); cursor: pointer; transition: border-color .15s, background .15s; }
+.dropzone svg { color: var(--gold); }
+.dropzone u { color: var(--gold); text-underline-offset: 3px; text-decoration-color: rgba(201,168,76,.45); }
+.dropzone:hover, .dropzone.over { border-color: var(--gold); background: rgba(201,168,76,.05); }
+.dropzone:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+.dropzone.busy { cursor: progress; opacity: .8; }
+.xl-recheck { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; margin-top: 12px; font-size: 13.5px; }
+.xl-verdict { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 18px 20px; border: 1px solid var(--slate); border-radius: var(--radius); margin-bottom: 26px; background: var(--navy); }
+.xl-verdict .valid { font-size: 15px; }
+.xl-blocked { display: inline-flex; align-items: center; gap: 9px; color: #f06a6b; font-size: 15px; flex-wrap: wrap; }
+.issue { display: inline-flex; align-items: center; gap: 7px; }
+.issue.error { color: #f06a6b; }
+.issue.warning { color: var(--serious); }
+.tabs button:disabled { opacity: .4; cursor: default; }
+.xl-blocked .muted { color: var(--silver); }

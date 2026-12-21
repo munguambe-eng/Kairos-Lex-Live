@@ -10,7 +10,7 @@ type Detail = ReportRow & {
   transactions: { id: string; day: string; customer: string; cif: string; acid: string; account: string; channel: string; direction: string; amount_mzn: number; counterparty: string | null; country: string | null; was_held: boolean }[];
 };
 
-function highlight(xml: string) {
+export function highlight(xml: string) {
   // Minimal XML colouring: tags and values
   return xml.split("\n").map((line, i) => {
     const parts = line.split(/(<[^>]+>)/g).filter(Boolean);

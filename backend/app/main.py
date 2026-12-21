@@ -7,12 +7,13 @@ from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .engine import FREQUENCIES, SOURCES, Engine, LedgerEntry, Report, build, business_days_between, next_business_day
 from .synthetic import AS_OF, BANK, BRANCHES, START
+from . import excel
 from .xmlgen import build_xml, validate
 
 app = FastAPI(title="Kairos Lex", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
@@ -439,6 +440,61 @@ def account_detail(acid: str, period: str = "all") -> dict:
         "customer": {"cif": c.cif, "name": c.name, "kind": c.kind, "sector": c.sector},
         "flags": sorted(flags.values(), key=lambda f: f["start"], reverse=True),
     }
+
+
+# ----------------------------------------------------------------------------- Excel
+
+MAX_UPLOAD = 5 * 1024 * 1024
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@app.get("/api/excel/spec")
+def excel_spec() -> dict:
+    return excel.spec()
+
+
+@app.get("/api/excel/template")
+def excel_template(sample: bool = False) -> Response:
+    name = "Kairos-Lex-sample-DCTR.xlsx" if sample else "Kairos-Lex-goAML-template.xlsx"
+    return Response(excel.build_template(sample), media_type=XLSX, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+async def _read_upload(file: UploadFile) -> excel.Result:
+    data = await file.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "The file is larger than 5 MB. Split the transactions over several workbooks.")
+    if not (file.filename or "").lower().endswith((".xlsx", ".xlsm")):
+        raise HTTPException(400, "Upload an Excel workbook (.xlsx).")
+    return excel.read(data)
+
+
+@app.post("/api/excel/check")
+async def excel_check(file: UploadFile = File(...)) -> dict:
+    res = await _read_upload(file)
+    xml_lines = res.xml.decode("utf-8").splitlines() if res.xml else []
+    return {
+        "file": file.filename,
+        "ready": bool(res.xml) and not res.errors and not res.xml_errors,
+        "errors": [i.as_dict() for i in res.errors][:300],
+        "warnings": [i.as_dict() for i in res.warnings][:300],
+        "error_count": len(res.errors),
+        "warning_count": len(res.warnings),
+        "summary": res.summary,
+        "transactions": res.preview,
+        "xml_valid": bool(res.xml) and not res.xml_errors,
+        "xml_errors": res.xml_errors,
+        "xml_preview": "\n".join(xml_lines[:160]),
+        "xml_lines": len(xml_lines),
+        "filename": res.filename,
+    }
+
+
+@app.post("/api/excel/xml")
+async def excel_xml(file: UploadFile = File(...)) -> Response:
+    res = await _read_upload(file)
+    if res.errors or not res.xml or res.xml_errors:
+        raise HTTPException(422, "The workbook still has problems. Check it again and fix the errors first.")
+    return Response(res.xml, media_type="application/xml", headers={"Content-Disposition": f'attachment; filename="{res.filename}"'})
 
 
 @app.get("/api/rules")

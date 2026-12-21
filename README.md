@@ -12,6 +12,7 @@ Kairos Lex finds every transaction a Mozambican bank must report to the FIU (GIF
 | Reports | Every goAML file produced, with its transactions, XML preview, schema check and download |
 | Held transactions | Which mandatory facts are missing, how long transactions have waited, and which customer records to fix first |
 | Risk insights | Amounts kept just under the threshold, repeat accounts, channels, busy days and SWIFT counterparty countries |
+| Generate from Excel | Download the template, fill in Report, Customers, Accounts and Transactions, upload it, fix what it lists, and download schema-valid goAML XML |
 | How it works | The rules: thresholds, report codes, the detection cascade, the missing-data policy |
 
 ## The rules it applies
@@ -55,6 +56,7 @@ backend/
   app/synthetic.py   fictional bank, customers, accounts and transactions (seeded)
   app/engine.py      thresholds, splitting cascade, holds, reports and their statuses
   app/xmlgen.py      goAML 5 XML builder + XSD validation
+  app/excel.py       Excel template, row checks, Excel → goAML report
   app/main.py        FastAPI: /api/* plus the built dashboard
   schema/            goAML 5.0.2 XSD
 frontend/            React + TypeScript + Vite, custom SVG charts
@@ -64,4 +66,3 @@ DEPLOY.md            putting it on lex.kairos.co.mz
 ```
 
 © Kairos Lda — Maputo, Mozambique
-# Kairos-Lex-Live
